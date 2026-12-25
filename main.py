@@ -23,6 +23,7 @@ from utils.vision import *
 from lib.jacobians import build_ia3_jacobian
 from lib.coupled_tangent import CoupledTangentState
 from lib.train import tangent_tuning_a_batch, train_one_batch
+from lib.tangent_monitor import compute_jvp_discrepancy, TangentMonitor, TraceWriter
 from lib.signatures import OnlineDiagonalGMM, detect_convergence_stationary_streaming
 from evaluate import evaluate_bank, _build_vit_model
 from timm.models import create_model
@@ -173,8 +174,24 @@ def learn_continually():
 
     seen_tasks = []
     training_samples = 0
-    for step, task_id in enumerate(tasks):
+    global_step = 0
+    trace_monitor = None
+    trace_writer = None
+    if cfg.aapl.trace_on_base:
+        trace_monitor = TangentMonitor(
+            ema_beta=cfg.aapl.ema_beta,
+            breakdown_tau=cfg.aapl.breakdown_tau,
+            tangent_radius=cfg.aapl.tangent_radius,
+            window_size=cfg.aapl.window_size,
+            spawn_cooldown=cfg.aapl.spawn_cooldown,
+        )
+        trace_writer = TraceWriter(os.path.join(cfg.dtask.output_dir, 'aapl_trace.jsonl'))
+        log("AAPL Phase 0 read-only JVP discrepancy tracing enabled (aapl_trace.jsonl)")
+
+    try:
+      for step, task_id in enumerate(tasks):
         seen_tasks.append(task_id)
+        batch_in_task = 0
         batches = data_loader[task_id]["train"]
         if cfg.runtime.max_train_batches:
             batches = islice(batches, cfg.runtime.max_train_batches)
@@ -200,6 +217,17 @@ def learn_continually():
             mahal_history[count_save].append(mean_ood)
             log(f"Task {count_save}, Batch {batch_idx}, mean_ood: {mean_ood}")
 
+            unseen_label_flag = False
+            pre_stats = None
+            base_triggered_split = False
+            if trace_writer is not None:
+                unseen_label_flag = not target_classes.issubset(within_seen_classes)
+                if previous_global_update is not None:
+                    with preserve_rng_state():
+                        pre_stats = compute_jvp_discrepancy(
+                            backbone, input, previous_global_update, target=target
+                        )
+
             if cooldown > 0:
                 cooldown -= 1
                 log(f"[Cooldown active] Skipping detection... {cooldown} left")
@@ -218,6 +246,7 @@ def learn_continually():
 
                 # After convergence, if new classes come then we mark this as a new incoming distribution.
                 elif is_converged and not target_classes.issubset(within_seen_classes):
+                    base_triggered_split = True
                     log(f"Distribution {count_save}-th is detected at batch {batch_idx} with mean_ood: {mean_ood}")
                     log(f"New coming classes: {new_classes}")
 
@@ -287,6 +316,37 @@ def learn_continually():
                 acc1, acc5 = accuracy(out, target, topk=(1, min(5, out.shape[1])))
             log(f"GLOBAL UPDATES ON BATCH {batch_idx} is: {acc1}")
 
+            if trace_writer is not None:
+                with preserve_rng_state():
+                    post_stats = compute_jvp_discrepancy(
+                        backbone, input, global_updates, target=target
+                    )
+                obs = trace_monitor.observe(post_stats['epsilon_feat'], post_stats['delta_phi_norm'])
+                trace_record = {
+                    'global_step': global_step,
+                    'task_step': step,
+                    'task_id': task_id,
+                    'batch_in_task': batch_in_task,
+                    'segment_id': count_save,
+                    'segment_batch_idx': batch_idx,
+                    'new_classes': new_classes,
+                    'mean_ood': float(mean_ood),
+                    'unseen_label_flag': bool(unseen_label_flag),
+                    'base_triggered_split': bool(base_triggered_split),
+                    'decision': 'trace_only',
+                    'batch_acc': float(acc1),
+                    'ema_epsilon_feat': obs['ema_epsilon_t'],
+                    'would_break': obs['would_break'],
+                    'cooldown_left': obs['cooldown_left'],
+                    **post_stats,
+                    'pre_epsilon_feat': None if pre_stats is None else pre_stats['epsilon_feat'],
+                    'pre_epsilon_logit': None if pre_stats is None else pre_stats['epsilon_logit'],
+                    'pre_epsilon_prob': None if pre_stats is None else pre_stats.get('epsilon_prob'),
+                    'pre_delta_phi_norm': None if pre_stats is None else pre_stats['delta_phi_norm'],
+                    'pre_nonlinearity_ratio': None if pre_stats is None else pre_stats['nonlinearity_ratio'],
+                }
+                trace_writer.write(trace_record)
+
             with torch.no_grad():
                 features = vit_model(input)['pre_logits'].cpu()
             online_gauss.update(features, batch_idx)
@@ -317,6 +377,8 @@ def learn_continually():
 
             previous_global_update = global_updates
             batch_idx += 1
+            batch_in_task += 1
+            global_step += 1
 
         # Evaluation at the end of each task.
         with torch.no_grad(), preserve_rng_state():
@@ -350,6 +412,9 @@ def learn_continually():
             })
             log(f"Global Acc Matrix after truth (Not predicted) task {task_id} : \n {task_test_stats['acc_matrix']}")
             del eval_model
+    finally:
+        if trace_writer is not None:
+            trace_writer.close()
 
     # Final checkpoint after the last batch of the last task.
     save_task_checkpoint(cfg.dtask.output_dir, count_save, global_At_A, global_AtA_w, online_gauss,

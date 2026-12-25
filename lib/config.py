@@ -186,6 +186,29 @@ root.runtime.max_eval_batches = 0     # per task
 root.runtime.max_tasks = 0            # prefix of the unchanged stream, for a diagnostic pilot only
 root.runtime.mixed_eval = False       # shuffle all observed validation sources before batching
 
+# Adaptive-Anchor Piecewise Linearization (AAPL) — see docs/aapl_design.md.
+# Phase 0 enables read-only JVP discrepancy tracing via `trace_on_base`.
+# `enabled=True` is reserved for Phase 1.
+root.aapl = edict()
+root.aapl.enabled = False
+root.aapl.trace_on_base = False
+root.aapl.max_anchors = 8
+root.aapl.lora_rank = 8
+root.aapl.lora_blocks = [6, 7, 8, 9, 10, 11]
+root.aapl.lora_targets = ['attn.qkv', 'mlp.fc1', 'mlp.fc2']
+root.aapl.tangent_radius = 5.0
+root.aapl.breakdown_tau = 0.15
+root.aapl.ema_beta = 0.8
+root.aapl.window_size = 5
+root.aapl.spawn_cooldown = 30
+root.aapl.warm_steps = 15
+root.aapl.warm_lr = 1e-3
+root.aapl.use_subspace_proj = True
+root.aapl.svd_energy = 0.95
+root.aapl.subspace_max_frac = 0.75
+root.aapl.routing_mode = 'class_gauss'
+root.aapl.routing_space = 'pretrained'
+
 _DEFAULTS = copy.deepcopy(root)
 
 
@@ -266,6 +289,46 @@ def validate_config():
             raise ValueError('nb_classes must be divisible by n_tasks')
     if root.dtask.input_size != 224:
         raise ValueError('the registered pretrained ViT and benchmark transforms require input_size=224')
+    aapl = root.aapl
+    if aapl.routing_mode not in ('class_gauss', 'anchor_gauss'):
+        raise ValueError("aapl.routing_mode must be 'class_gauss' or 'anchor_gauss'")
+    if aapl.routing_space not in ('pretrained', 'adapter'):
+        raise ValueError("aapl.routing_space must be 'pretrained' or 'adapter'")
+    for name, value in (
+        ('aapl.max_anchors', aapl.max_anchors),
+        ('aapl.lora_rank', aapl.lora_rank),
+        ('aapl.window_size', aapl.window_size),
+        ('aapl.warm_steps', aapl.warm_steps),
+    ):
+        if type(value) is not int or value < 1:
+            raise ValueError(f'{name} must be a positive integer')
+    if type(aapl.spawn_cooldown) is not int or aapl.spawn_cooldown < 0:
+        raise ValueError('aapl.spawn_cooldown must be a nonnegative integer')
+    if not math.isfinite(aapl.ema_beta) or not 0.0 <= aapl.ema_beta < 1.0:
+        raise ValueError('aapl.ema_beta must be finite and in [0, 1)')
+    if not math.isfinite(aapl.svd_energy) or not 0.0 < aapl.svd_energy <= 1.0:
+        raise ValueError('aapl.svd_energy must be finite and in (0, 1]')
+    if not math.isfinite(aapl.subspace_max_frac) or not 0.0 < aapl.subspace_max_frac < 1.0:
+        raise ValueError('aapl.subspace_max_frac must be finite and in (0, 1)')
+    for name in ('breakdown_tau', 'tangent_radius', 'warm_lr'):
+        value = aapl[name]
+        if not math.isfinite(value) or value <= 0.0:
+            raise ValueError(f'aapl.{name} must be finite and positive')
+    if not isinstance(aapl.lora_blocks, (list, tuple)) or not aapl.lora_blocks:
+        raise ValueError('aapl.lora_blocks must be a non-empty list of block indices')
+    if any(type(b) is not int or not 0 <= b < 12 for b in aapl.lora_blocks):
+        raise ValueError('aapl.lora_blocks entries must be integers in [0, 11]')
+    if not isinstance(aapl.lora_targets, (list, tuple)) or not aapl.lora_targets:
+        raise ValueError('aapl.lora_targets must be a non-empty list of layer suffixes')
+    if any(not isinstance(t, str) or not t for t in aapl.lora_targets):
+        raise ValueError('aapl.lora_targets entries must be non-empty strings')
+    if aapl.enabled and aapl.trace_on_base:
+        raise ValueError('aapl.enabled and aapl.trace_on_base are mutually exclusive')
+    if aapl.enabled:
+        raise ValueError(
+            'aapl.enabled=true is not implemented yet (Phase 1); '
+            'use aapl.trace_on_base=true for Phase 0 diagnostics'
+        )
 
 def _merge_a_into_b(a, b):
     """
