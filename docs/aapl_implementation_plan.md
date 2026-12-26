@@ -1,8 +1,8 @@
 # AAPL Implementation Plan (`AAPL-dev`)
 
 Branch: `AAPL-dev`  
-Date: 2026-12-25  
-Status: **Planning document (not yet implemented).**  
+Date: 2026-12-25 (closed 2026-12-26)  
+Status: **CLOSED AFTER PHASE 0 (hypothesis falsified; Phases 1–3 cancelled).** See full closure report and Phase 0 results in [aapl_branch_report.md](aapl_branch_report.md).  
 Design spec: [aapl_design.md](aapl_design.md).
 
 This plan turns [aapl_design.md](aapl_design.md) into a phased, low-risk engineering sequence that keeps the reference `base` (`HESTIA`) path completely untouched and verifies every mechanism with offline unit tests before spending GPU time.

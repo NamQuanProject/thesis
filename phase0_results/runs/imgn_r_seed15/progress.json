@@ -1,0 +1,10 @@
+{
+  "avg_acc": 58.66623358640091,
+  "completed_tasks": 20,
+  "elapsed_seconds": 3290.6321794120595,
+  "forgetting": 8.828567538004345,
+  "routing_batch": 0.7197943444730077,
+  "routing_sample": 0.4041433738901677,
+  "total_tasks": 20,
+  "training_samples": 23918
+}

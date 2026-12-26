@@ -1,8 +1,8 @@
 # Adaptive-Anchor Piecewise Linearization (AAPL): Design Specification
 
 Branch: `AAPL-dev`  
-Date: 2026-12-25  
-Status: **Design & planning specification (not yet implemented).** No AAPL code, pilot, or benchmark result exists in this repository yet. Do not treat anything in this document as an empirical win or verified theorem proof.
+Date: 2026-12-25 (closed 2026-12-26)  
+Status: **CLOSED AFTER PHASE 0 (hypothesis falsified; not proceeding to Phase 1).** See full closure report and Phase 0 empirical evidence in [aapl_branch_report.md](aapl_branch_report.md). No Phase 1–3 AAPL training code was implemented.
 
 Companion engineering plan: [aapl_implementation_plan.md](aapl_implementation_plan.md).  
 Original concept note: [Idea1_Adaptive_Anchor_Piecewise_Linearization.md](../../../Idea1_Adaptive_Anchor_Piecewise_Linearization.md).

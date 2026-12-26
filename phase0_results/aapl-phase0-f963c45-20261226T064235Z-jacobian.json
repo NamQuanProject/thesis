@@ -1,0 +1,81 @@
+{
+  "batch_size": 16,
+  "cuda_runtime": "12.6",
+  "git_commit": "f963c45b1fabbd354344f68cfb36c7e0ca62b404",
+  "gpu_processes_at_end": "2152728, 5312 MiB",
+  "gpus": [
+    "NVIDIA RTX 6000 Ada Generation"
+  ],
+  "kind": "training_batch_jacobian_profile",
+  "packages": {
+    "PyYAML": "6.0.5",
+    "easydict": "1.13",
+    "numpy": "2.5.5",
+    "scikit-learn": "1.10.0",
+    "scipy": "1.18.1",
+    "timm": "0.6.13",
+    "torch": "2.14.1+cu126",
+    "torchvision": "0.29.1+cu126"
+  },
+  "platform": "Linux-6.8.0-147-generic-x86_64-with-glibc2.39",
+  "python": "3.12.16 (main, Oct 26 2026, 11:37:43) [GCC 15.3.0]",
+  "qualification": "One training batch; timings may include concurrent work. No accuracy benchmark.",
+  "required_chunk": 0,
+  "required_mode": "per_sample",
+  "required_mode_passed": true,
+  "results": [
+    {
+      "chunk": 1,
+      "equivalent": true,
+      "max_absolute_error": 0.0,
+      "median_seconds": 0.397010101005435,
+      "mode": "batch",
+      "peak_allocated_bytes": 2804224512,
+      "seconds": [
+        0.40628882870078087,
+        0.397010101005435,
+        0.39526595920324326
+      ]
+    },
+    {
+      "chunk": 4,
+      "equivalent": true,
+      "max_absolute_error": 1.1548399925231934e-07,
+      "median_seconds": 0.46867718175053596,
+      "mode": "batch",
+      "peak_allocated_bytes": 3216181760,
+      "seconds": [
+        0.46803640853613615,
+        0.46867718175053596,
+        0.47113990411162376
+      ]
+    },
+    {
+      "chunk": 4,
+      "equivalent": true,
+      "max_absolute_error": 3.2223761081695557e-06,
+      "median_seconds": 0.11906983237713575,
+      "mode": "per_sample",
+      "peak_allocated_bytes": 1469319680,
+      "seconds": [
+        0.12781867384910583,
+        0.11906983237713575,
+        0.10710296500474215
+      ]
+    },
+    {
+      "chunk": 0,
+      "equivalent": true,
+      "max_absolute_error": 6.083399057388306e-06,
+      "median_seconds": 0.05707422271370888,
+      "mode": "per_sample",
+      "peak_allocated_bytes": 4732712448,
+      "seconds": [
+        0.056794336065649986,
+        0.06316276546567678,
+        0.05707422271370888
+      ]
+    }
+  ],
+  "source_sha256": "a81f8d4eecfd24125650f32626ff327f3a64f211d01b38be6c8a040b5ad0bd1e"
+}

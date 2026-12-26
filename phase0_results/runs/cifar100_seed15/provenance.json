@@ -1,0 +1,42 @@
+{
+  "argv": [
+    "main.py",
+    "--cfg",
+    "configs/cifar-100-seed-15.yml",
+    "--seed",
+    "15",
+    "--tag",
+    "phase0",
+    "--output_dir",
+    "/workspace/ContinualLearningThesis/results/aapl-phase0-f963c45-20261226T064235Z/cifar100_seed15",
+    "--set",
+    "improve.device=cuda",
+    "dtask.data_path=/workspace/ContinualLearningThesis/data",
+    "dtask.download=true",
+    "dtask.num_workers=4",
+    "runtime.jacobian_mode=per_sample",
+    "runtime.jacobian_chunk_size=0",
+    "runtime.efficient_head_loop=true",
+    "runtime.empty_cache_each_batch=false",
+    "runtime.save_ridge_stats=false",
+    "aapl.trace_on_base=true"
+  ],
+  "cuda_runtime": "12.6",
+  "git_commit": "f963c45b1fabbd354344f68cfb36c7e0ca62b404",
+  "gpus": [
+    "NVIDIA RTX 6000 Ada Generation"
+  ],
+  "packages": {
+    "PyYAML": "6.0.5",
+    "easydict": "1.13",
+    "numpy": "2.5.5",
+    "scikit-learn": "1.10.0",
+    "scipy": "1.18.1",
+    "timm": "0.6.13",
+    "torch": "2.14.1+cu126",
+    "torchvision": "0.29.1+cu126"
+  },
+  "platform": "Linux-6.8.0-147-generic-x86_64-with-glibc2.39",
+  "python": "3.12.16 (main, Oct 26 2026, 11:37:43) [GCC 15.3.0]",
+  "source_sha256": "a81f8d4eecfd24125650f32626ff327f3a64f211d01b38be6c8a040b5ad0bd1e"
+}
